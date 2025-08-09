@@ -1,0 +1,1025 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pflanzenquiz</title>
+  <style>
+    :root{
+      --bg:#f8fafc;--card:#ffffff;--muted:#6b7280;--border:#e5e7eb;--accent:#111827;
+      --good:#065f46;--good-bg:#ecfdf5;--good-br:#34d399; --good-text:#ffffff; --good-solid:#10b981;
+      --bad:#991b1b;--bad-bg:#fef2f2;--bad-br:#fca5a5; --bad-text:#ffffff; --bad-solid:#ef4444
+    }
+    html,body{height:100%}
+    body{margin:0;background:linear-gradient(180deg,#f8fafc,#ffffff);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif;color:#111827}
+    .container{max-width:1100px;margin:0 auto;padding:24px}
+    header.app{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+    h1{font-size:1.75rem;margin:0}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,.04)}
+    .card header{padding:16px 20px;border-bottom:1px solid var(--border)}
+    .card .content{padding:20px}
+    .muted{color:var(--muted)}
+    .row{display:grid;gap:12px}
+    @media(min-width:840px){.grid-2{grid-template-columns:1fr 1fr} .grid-3{grid-template-columns:1fr 1fr 1fr}}
+    input,textarea,select,button{font:inherit}
+    input,textarea,select{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;transition:background .15s,border-color .15s}
+    textarea{min-height:120px}
+    .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid var(--border);border-radius:12px;background:#111827;color:#fff;border-color:#111827;cursor:pointer}
+    .btn.secondary{background:#fff;color:#111827}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    .stack{display:flex;gap:10px;flex-wrap:wrap}
+    .timer{display:flex;align-items:center;gap:8px;color:var(--muted)}
+    .table{width:100%;border-collapse:collapse}
+    .table th,.table td{padding:8px 10px;text-align:left;border-top:1px solid var(--border)}
+    .pill{display:inline-flex;align-items:center;border-radius:999px;padding:.25rem .6rem;border:1px solid}
+    .pill.ok{background:var(--good-bg);color:var(--good);border-color:#a7f3d0}
+    .pill.bad{background:var(--bad-bg);color:var(--bad);border-color:#fecaca}
+    dialog{border:none;border-radius:16px;max-width:520px;width:calc(100% - 32px);padding:0;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+    dialog::backdrop{background:rgba(0,0,0,.2)}
+    .dlg-h{padding:16px 20px;border-bottom:1px solid var(--border);font-weight:600;background:#111827;color:#fff}
+    .dlg-h.ok{background:var(--good-solid);color:var(--good-text);border-color:var(--good-solid)}
+    .dlg-h.bad{background:var(--bad-solid);color:var(--bad-text);border-color:var(--bad-solid)}
+    .dlg-c{padding:18px 20px}
+    .dlg-f{padding:16px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end}
+    .field{position:relative}
+    .eye{position:absolute; right:8px; top:34px; background:#fff; border:1px solid var(--border); border-radius:8px; padding:4px 8px; cursor:pointer; font-size:.85rem}
+    .masked{-webkit-text-security:disc; text-security:disc;}
+    .options{display:grid; gap:10px}
+    @media(min-width:720px){.options{grid-template-columns:1fr 1fr}}
+    .opt{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:10px;padding:10px;cursor:pointer;transition:background .15s,border-color .15s}
+    .opt input{width:auto}
+    .hidden{display:none}
+    .hint{padding:10px 12px;border:1px dashed #cbd5e1;border-radius:10px;background:#f8fafc}
+    /* Validation colors */
+    .input-ok{background:var(--good-bg) !important; border-color:var(--good-br) !important}
+    .input-bad{background:var(--bad-bg) !important; border-color:var(--bad-br) !important}
+    .opt.ok{background:var(--good-bg) !important; border-color:var(--good-br) !important}
+    .opt.bad{background:var(--bad-bg) !important; border-color:var(--bad-br) !important}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="app">
+      <h1>Pflanzenquiz</h1>
+      <div class="timer" id="timer" hidden>⏱ <span id="timeLeft">30:00</span></div>
+    </header>
+
+    <!-- Start & Einstellungen -->
+    <section id="setup" class="card">
+      <header>Einstellungen</header>
+      <div class="content row">
+        <div class="grid-3 row">
+          <!-- Teilnehmerauswahl entfernt; Name nur via URL -->
+          <div class="row">
+            <label class="muted" for="quizType">Quiz</label>
+            <select id="quizType">
+              <option value="zwischen">Zwischenprüfung (1–64)</option>
+              <option value="pruefung">Prüfung (101–236) + 5 aus Zwischenprüfung</option>
+              <option value="baum">Baumquiz (300–322)</option>
+            </select>
+          </div>
+          <div class="row">
+            <label class="muted" for="mode">Frage-Typ</label>
+            <select id="mode">
+              <option value="text">Eingabe (alle Felder)</option>
+              <option value="mc">Multiple Choice (alle Felder)</option>
+              <option value="text_de">Nur deutscher Name (Eingabe)</option>
+              <option value="text_bot">Nur botanischer Name (Eingabe)</option>
+              <option value="mc_de">Multiple Choice (nur Deutsch)</option>
+              <option value="mc_bot">Multiple Choice (nur Botanisch)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="userHint" class="hint hidden"></div>
+
+        <p class="muted">Dieses HTML enthält die Pflanzendaten bereits eingebettet. Optional kannst du zusätzlich eine eigene CSV laden (überschreibt den eingebetteten Pool). Spalten: <b>Nr, Gattung, Art, Sorte, Dt. Name</b>.</p>
+
+        <div class="stack">
+          <label class="btn secondary"><input type="file" accept=".csv" hidden id="fileInput"> CSV-Datei wählen…</label>
+          <button class="btn secondary" id="useBuiltin" type="button">Eingebettete Liste nutzen</button>
+          <button class="btn" id="startBtn" type="button">Quiz starten</button>
+        </div>
+        <div class="muted" id="loadedInfo"></div>
+        <div class="muted" id="errorBox" style="color:#b91c1c"></div>
+
+        <details class="muted">
+          <summary>URL-Parameter (für AppInventor/WebView)</summary>
+          <div>
+            <code>?user=Julia&quiz=pruefung&mode=mc&autostart=1</code><br/>
+            <small><b>user</b>=Teilnehmer (zwingend), <b>quiz</b>=zwischen|pruefung|baum, <b>mode</b>=text|mc|text_de|text_bot|mc_de|mc_bot, <b>autostart</b>=1 startet sofort.</small>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- Quiz -->
+    <section id="quizCard" class="card hidden">
+      <header>
+        <div>
+          <div><b id="hdrQuiz"></b> · Teilnehmer: <b id="hdrName"></b></div>
+          <div>Frage <span id="qIdx">1</span> / <span id="qTotal">20</span> · <span id="hdrMode"></span></div>
+        </div>
+        <div class="muted">Bitte benenne die Pflanze zur Nummer <b id="currNr">—</b>.</div>
+      </header>
+      <div class="content row">
+        <!-- TEXT MODE (alle Felder) -->
+        <div id="textBox">
+          <div class="row grid-2">
+            <div class="field">
+              <label class="muted" for="inGattung">Gattung</label>
+              <input id="inGattung" class="masked" placeholder="z. B. Prunus">
+              <button class="eye" data-eye="gattung" aria-label="anzeigen/ausblenden">👁</button>
+            </div>
+            <div class="field">
+              <label class="muted" for="inArt">Art</label>
+              <input id="inArt" class="masked" placeholder="z. B. cerasifera">
+              <button class="eye" data-eye="art" aria-label="anzeigen/ausblenden">👁</button>
+            </div>
+            <div class="field">
+              <label class="muted" for="inSorte">Sorte</label>
+              <input id="inSorte" class="masked" placeholder="z. B. Nigra (leer lassen, falls keine)">
+              <button class="eye" data-eye="sorte" aria-label="anzeigen/ausblenden">👁</button>
+            </div>
+            <div class="field">
+              <label class="muted" for="inDeutsch">Deutscher Name</label>
+              <input id="inDeutsch" class="masked" placeholder="z. B. Blutpflaume">
+              <button class="eye" data-eye="deutsch" aria-label="anzeigen/ausblenden">👁</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TEXT MODE (nur Deutsch) -->
+        <div id="textDeBox" class="hidden">
+          <div class="field">
+            <label class="muted" for="inDeutschOnly">Deutscher Name</label>
+            <input id="inDeutschOnly" class="masked" placeholder="z. B. Blutpflaume">
+            <button class="eye" data-eye="deutschOnly" aria-label="anzeigen/ausblenden">👁</button>
+          </div>
+        </div>
+
+        <!-- TEXT MODE (nur Botanisch) -->
+        <div id="textBotBox" class="hidden">
+          <div class="field">
+            <label class="muted" for="inBotOnly">Botanischer Name (Gattung Art "Sorte")</label>
+            <input id="inBotOnly" class="masked" placeholder='z. B. Prunus cerasifera "Nigra" (Sorte optional)'>
+            <button class="eye" data-eye="botOnly" aria-label="anzeigen/ausblenden">👁</button>
+          </div>
+        </div>
+
+        <!-- MULTIPLE CHOICE MODE -->
+        <div id="mcBox" class="hidden">
+          <div class="options" id="mcOptions">
+            <!-- options injected -->
+          </div>
+        </div>
+
+        <div class="stack">
+          <button class="btn" id="checkBtn" type="button">Antwort prüfen</button>
+          <button class="btn secondary" id="endBtn" type="button">Beenden</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ergebnis -->
+    <section id="resultCard" class="card hidden">
+      <header>Ergebnis</header>
+      <div class="content row">
+        <div class="muted">Quiz: <b id="resQuiz"></b> · Teilnehmer: <b id="resName"></b> · Modus: <b id="resMode"></b></div>
+        <div class="muted">Gesamtpunkte: <b id="sumPoints">0.00</b> / <span id="maxPoints">30.00</span></div>
+        <div style="overflow:auto">
+          <table class="table" id="resultTable">
+            <thead>
+              <tr id="resultHeadRow">
+                <th>Nr</th><th>Gattung</th><th>Art</th><th>Sorte</th><th>Dt. Name</th><th id="ansHead">Antwort</th><th>Punkte</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="stack">
+          <button class="btn" id="downloadCsv" type="button">Ergebnisse als CSV speichern</button>
+          <button class="btn" id="newQuiz" type="button">Neues Quiz</button>
+          <button class="btn secondary" id="backHome" type="button">Zur Startseite</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="dialog">
+    <div class="dlg-h" id="dlgTitle">Ergebnis</div>
+    <div class="dlg-c" id="dlgBody">—</div>
+    <div class="dlg-f"><button class="btn" id="dlgOk" type="button">Weiter</button></div>
+  </dialog>
+
+<script>
+window.addEventListener('error', function(e){
+  var box = document.getElementById('errorBox');
+  if(box) box.textContent = 'Fehler: ' + (e && e.message ? e.message : String(e));
+});
+
+// CSV data (identisch zur letzten Version)
+const CSV_ZW = `Nr,Gattung,Art,Sorte,Dt. Name
+1,Prunus,cerasifera,Nigra,Blutpflaume
+2,Carex,marrowii,,Japan Segge
+3,Miscanthus,sinensis,Sorte,Chinaschilf
+4,Helleborus,niger,,Schneerose
+5,Galium,odoratum,,Waldmeister
+6,Waldsteinia,ternata,,Golderdbeere
+7,Geranium,sanguineum,,Blut-Storchschnabel
+8,Geranium,macrorrhizum,Sorte,Balkan-Storchschnabel
+9,Alchemilla,mollis,,Weicher Großblättriger Frauenmantel
+10,Lavandula,angustifolia,,Echter Lavendel
+11,Heuchera,micrantha,Palace Purple,Rotblättriges Silberglöckchen
+12,Sedum,telephinum,Sorte,Große Fetthenne
+13,Bergenia,cordifolia,,Herzblättrige Bergenie
+14,Ajuga,reptans,Atropurpurea,Kriechender Günsel
+15,Forsythia,x intermedia,,Forsythie / Goldglöckchen
+16,Mahonia,aquifolium,,Stechdornblättrige Mahonie
+17,Ligustrum,ovalifolium,Aureum,Goldliguster
+18,Amelanchier,lamarckii,,Kupfer Felsenbirne
+19,Hedera,helix,,Efeu
+20,Euonymus,alatus,,Flügel Spindelstrauch
+21,Buxus,sempervirens,,Gewöhnlicher Buchsbaum
+22,Hamamelis,mollis,,Chinesische Zaubernuss
+23,Syringa,vulgaris,Sorte,Edelflieder
+24,Buddleja,davidii,,Sommerflieder
+25,Erica,carnea,,Schneeheide / Winterheide
+26,Hibiscus,syriacus,Sorte,Straucheibisch
+27,Cornus,alba,Sibirica,Sibirischer Hartriegel
+28,Viburnum,davidii,,Kissenschneeball
+29,Calluna,vulgaris,Sorte,Sommerheide / Besenheide
+30,Cotoneaster,x suecicus,Sorte,Böschungsmispel
+31,Pinus,mugo,Mops,Bergkiefer Mops
+32,Corylus,avellana,Contorta,Korkenzieher Hasel
+33,Corylus,avellana,,Haselnuss
+34,Kerria,japonica,Pleniflora,Gefüllter Ranunkelstrauch
+35,Abies,koreana,Molli,Zwerg Koreatanne
+36,Nepeta,x faassenii,,Blaue Katzenminze
+37,Magnolia,stellata,,Sternmagnolie
+38,Taxus,baccata,,Europäische Eibe
+39,Phyllostachys,nigra,,Schwarzrohrbambus
+40,Viburnum,x bodnantense,Dawn,Winterschneeball
+41,Fagus,sylvatica,,Rotbuche
+42,Pieris,japonica,Sorte,Schattenglöckchen
+43,Euonymus,fortunei,Emerald Gold,Spindelstrauch
+44,Carpinus,betulus,,Hainbuche
+45,Ilex,crenata,Stokes,Niedriger Berg Ilex
+46,Prunus,laurocerasus,Otto Luyken,Kirschlorbeer
+47,Prunus,laurocerasus,Rotundifolia,Kirschlorbeer
+48,Spiraea,x vanhouttei,,Belgischer Spierstrauch
+49,Tsuga,canadensis,,Kanadische Hemlocktanne
+50,Jasminum,nudiflorum,,Winterjasmin
+51,Chamaecyparis,obtusa,Nana Gracilis,Muschelzypresse
+52,Liriodendron,tulipifera,Fastigiatum,Säulen-Tulpenbaum
+53,Hydrangea,petiolaris,,Kletterhortensie
+54,Thuja,occidentalis,,Lebensbaum
+55,Acer,campestre,,Feldahorn
+56,Potentilla,fruticosa,Kobold,Fingerstrauch
+57,Chamaecyparis,lawsoniana,Columnaris,Blaue Scheinzypresse
+58,Cortaderia,selloana,,Pampasgras
+59,Ribes,uva crispa,Invicta,Gelbe Stachelbeere
+60,Achillea,millefolium,Sorte,Scharfgabe
+61,Ligustrum,vulgare,,Gewöhnlicher Liguster
+62,Pinus,sylvestris,,Waldkiefer
+63,Cedrus,atlantica,Glauca,Blaue Atlas Zeder
+64,Picea,omorica,,Serbische Fichte`;
+
+const CSV_PR = `Nr,Gattung,Art,Sorte,Dt. Name
+101,Cotinus,coggygria,Royal Purple,Roter Perückenstrauch
+102,Vaccinium,myrtillus,Sorte,Heidelbeere
+103,Ribes,rubrum,,Rote Johannisbeere
+104,Vinca,minor,,Kleines Immergrün
+105,Vinca,major,,Großes Immergrün
+106,Weigela,,Sorte,Weigelie
+107,Actinidia,deliciosa,Sorte,Kiwi
+108,Hydrangea,macrophylla,Sorte,Bauernhortensie
+109,Acer,palmatum,Atropurpureum,Roter Fächerahorn
+110,Pachysandra,terminalis,,Dickmännchen
+111,Astilbe,x arendsii,,Garten Prachtspiere
+112,Stachys,monnieri,Hummelo,Zottiger Ziest
+113,Iris,sibirica,,Sibirische Schwertlilie
+114,Stachys,byzantina,,Woll-Ziest
+115,Weigela,,Sorte,Weigelie
+116,Iberis,sempervirens,,Schleifenblume
+117,Asplenium,scolopendrium,,Hirschzungenfarn
+118,Hamamelis,intermedia,Sorte,Zaubernuss
+119,Sempervivum,,Sorte,Hauswurz
+120,Primula,veris,Sorte,Echte Schlüsselblume
+121,Ribes,alpinum,,Alpen Johannisbeere
+122,Salvia,nemorosa,,Hain Salbei
+123,Lupinus,polyphyllus,Fräulein,Vielblättrige Lupine
+124,Salvia,rosmarinus,,Rosmarin
+125,Salix,caprea,Pendula,Hängende Kätzchenweide
+126,Prunus,laurocerasus,Mount Vernon,Bodendecker Kirschlorbeer
+127,Corylopsis,pauciflora,,Scheinhasel
+128,Philadelphus,coronarius,Sorte,Europäischer Pfeifenstrauch
+129,Lonicera,nitida,Maigrün,Heckenmyrthe
+130,Stipa,,Sorte,Federgras
+131,Nothofagus,antarctica,,Scheinbuche
+132,Caryopteris,clandonensis,,Bartblume
+133,Physocarpus,opulifolius,Lady in Red,Fasanenspiere
+134,Helianthemum,,Sorte,Sonnenröschen
+135,Magnolia,x soulangeana,,Tulpenmagnolie
+136,Deutzia,gracilis,,Maiblumenstrauch
+137,Hosta,,Sorte,Funkie
+138,Geranium,endressii,,Storchschnabel
+139,Hemerocallis,,Sorte,Taglilie
+140,Yucca,filamentosa,,Fädige Palmlilie
+141,Paeonia,lactiflora,Sorte,Pfingstrose
+142,Phlox,subulata,Sorte,Teppich Flammenblume
+143,Rudbeckia,fulgida,,Gewöhnlicher Sonnenhut
+144,Viola,odorata,,Duftveilchen
+145,Echinacea,purpurea,Sorte,Purpursonnenhut
+146,Campanula,poscharskyana,Sorte,Glockenblume
+147,Heuchera,americana,Palace Purple,Rotblättriges Silberglöckchen
+148,Araucaria,araucana,,Chilenische Schmucktanne
+149,Rhododendron,,Sorte,Rhododendron
+150,Pyrus,salicifolia,Pendula,Hängende Wildbirne
+151,Anemone,hupehensis,,Wildröschen/Herbst-Anemone
+152,Clematis,armandii,Sorte,Immergrüne Waldrebe
+153,Luzula,sylvatica,,Wald Simse
+154,Salix,purpurea,Nana,Kugelweide
+155,Santolina,chamaecyparissus,,Silbrigblättriges Heiligenkraut
+156,Phlomis,russeliana,,Brandkraut
+157,Stephanandra,,Sorte,Kranzspiere
+158,Sedum,floriferum,Weihenstephaner Gold,Goldfetthenne
+159,Coreopsis,,Sorte,Mädchenauge
+160,Sedum,,Sorte,Mauerpfeffer
+161,Brunnera,macrophylla,,Kaukasus Vergissmeinnicht
+162,Euonymus,europaeus,,Pfaffenhütchen
+163,Polystichum,setiferum,,Weicher Schildfarn
+164,Cydonia,oblonga,,Echte Quitte
+165,Phlox,paniculata,Sorte,Garten-Phlox
+166,Camellia,japonica,Sorte,Kamelie
+167,Prunus,lusitanica,,Portugiesischer Kirschlorbeer
+168,Taraxacum,officinale,,Gewöhnlicher Löwenzahn
+169,Trifolium,repens,,Weißklee
+170,Urtica,dioica,,Große Brennnessel
+171,Rubus,fruticosus,,Brombeere
+172,Ranunculus,repens,,Kriechender Hahnenfuß
+173,Bellis,perennis,,Gänseblümchen
+174,Fallopia,convolvulus,,Windenknöterich / Flügelknöterich
+175,Rhododendron,impeditum,,Veilchenblauer Rhododendron
+176,Helenium,,Sorte,Sonnenbraut
+177,Iris,barbata-elatior,Sorte,Hohe-Garten-Schwertlilie
+178,Veronica,spicata,Sorte,Heideehrenpreis
+179,Cupressus,macroparpa,,Monterey-Zypresse
+180,Acer,platanoides,,Spitzahorn
+181,Acer,pseudoplatanus,,Bergahorn
+182,Acer,palmatum,,Fächer-Ahorn
+183,Hydrangea,paniculata,Sorte,Rispenhortensie
+184,Aucuba,japonica,,Japanische Aukube
+185,Fagesia,,Sorte,Schirmbambus
+186,Rhododendron,indicum,Sorte,Rhododendron
+187,Cercis,siliquastrum,,gewöhnlicher Judasbaum
+188,Skimmia,japonica,,Skimmie
+189,Vitis,vinifera,,Weinrebe
+190,Lonicera,henryi,,Immergrüne Geißschlinge
+191,Leucanthemum,x superbum,Sorte,Sommer Margerite
+192,Sorbus,aucuparia,,Eberesche
+193,Pinus,nigra,,Schwarzkiefer
+194,Delphinium,elatum,,Rittersporn
+195,Spiraea,x arguta,,Braut-Spierstrauch
+196,Viburnum,rhytidophyllum,,Runzelblättriger Schneeball
+197,Juniperus,horizontalis,,Kriechwacholder
+198,Malus,domestica,Sorte,Kulturapfel
+199,Viburnum,plicatum,Mariesii,Japanischer Schneeball
+200,Larix,decidua,,Europäische Lärche
+201,Pinus,parviflora,Glauca,Blaue Mädchenkiefer
+202,Ophiopogon,planiscapus,Niger,Schwarzer Schlangenbart
+203,Berberis,buxifolia,Nana,Grüne Polsterberberitze
+204,Ilex,aquifolium,Golden Queen,Europäische Goldstechpalme
+205,Laburnum,watereri,Vossii,Edelgoldregen
+206,Aronia,melanocarpa,Sorte,Apfelbeere
+207,Cornus,sericea,Flaviramea,Gelbholz-Hartriegel
+208,Parrotia,persica,,Eisenholzbaum
+209,Rosa,rugosa,,Kartoffelrose
+210,Berberis,thunbergii,Atropurpurea,Blutberberitze
+211,Cotoneaster,horizontalis,,Fächer Zwergmispel
+212,Rosa,Sorte,,Beetrose
+213,Enkianthus,campanulatus,,Prachtglocke
+214,Ilex,maximowicziana,Impala,Kleinlaubige Japan Hülse
+215,Cupressocyparis,leylandii,,Leyland Zypresse
+216,Crataegus,monogyna,,Weißdorn
+217,Rosa,canina,,Hundsrose
+218,Chaenomeles,x superba,,Zierquitte
+219,Aconitum,napellus,,Blauer Eisenhut
+220,Spiraea,japonica,Sorte,Japanischer Spierstrauch
+221,Sambucus,nigra,,Schwarzer Holunder
+222,Hippophae,rhamnoides,Hikul,Zwerg Sanddorn
+223,Pyracantha,coccinea,,Feuerdorn
+224,Viburnum,lantana,,Wolliger Schneeball
+225,Spiraea,trilobata,,Weiße Zwergspiere
+226,Cytisus,scoparius,,Besenginster / Bergginster
+227,Deutzia,scraba,Plena,Deutzie
+228,Symphoricarpos,albus,,Knallerbsenstrauch
+229,Photinia,x fraseri,Red Robin,Glanzmispel
+230,Viburnum,farreri,,Duftschneeball
+231,Viburnum,opulus,,Gewöhnlicher Schneeball
+232,Kolkwitzia,amabilis,,Kolkwitzie
+233,Syringa,microphylla,Sorte,Kleinblättriger Herbstflieder
+234,Elaeagnus,x ebbingei,Gilt Edge,Wintergrüne Ölweide
+235,Ulmus,hollandica,Wredei,Goldulme
+236,Cornus,kousa,,Japanischer Blumenhartriegel`;
+
+const CSV_BAUM = `Nr,Gattung,Art,Sorte,Dt. Name
+300,Fraxinus,ornus,,Manna Esche
+301,Quercus,rubra,Haaren,Amerikanische Kugeleiche / Goldeiche
+302,Larix,decidua,,Europäische Lärche
+303,Castanea,sativa,,Esskastanie / Edelkastanie
+304,Pyrus,communis,Conference,Kultur Birne
+305,Prunus,avium,,Vogelkirsche
+306,Alnus,glutinosa,,Schwarz-Erle
+307,Prunus,padus,,Gewöhnliche Traubenkirsche
+308,Prunus,serrulata,Kanzan,Japanische Nelken-Kirsche
+309,Catalpa,bignonioides,,Gewöhnlicher Trompetenbaum
+310,Acer,platanoides,Globosum,Kugelahorn
+311,Juglans,regia,,Echte Walnuss
+312,Abies,nordmaniana,,Nordmanntanne
+313,Fagus,sylvatica,Pendula,Hängebuche
+314,Malus,sylvestris,,Holzapfel
+315,Pyrus,calleryana,Chanticleer,Chinesische Wildbirne
+316,Tilia,americana,,Amerikanische Linde
+317,Liriodendron,tulipifera,,Tulpenbaum
+318,Liquidambar,styraciflua,,Amberbaum
+319,Prunus,domestica,,Pflaumenbaum
+320,Ginkgo,biloba,,Ginkobaum
+321,Robinia,pseudoacacia,,Gewöhnliche Robinie
+322,Carpinus,betulus,,Hainbuche`;
+
+// ---------- Helpers ----------
+var $ = function(sel){ return document.querySelector(sel); };
+function normalize(s){
+  try{
+    return (s||'').toString().trim()
+      .replace(/[`´‛ʻ’‘]/g,"'")
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g,'')
+      .replace(/\s+/g,' ')
+      .toLowerCase();
+  }catch(e){
+    return (s||'').toString().trim().toLowerCase();
+  }
+}
+function equalLoose(a,b){ return normalize(a)===normalize(b); }
+function pickUniqueRandom(arr, k){
+  var copy=arr.slice();
+  for(var i=copy.length-1;i>0;i--){
+    var j=Math.floor(Math.random()*(i+1));
+    var tmp=copy[i]; copy[i]=copy[j]; copy[j]=tmp;
+  }
+  return copy.slice(0, Math.min(k, copy.length));
+}
+
+function parseCSV(text){
+  text = text.replace(/^\uFEFF/,'');
+  var lines = text.split(/\r?\n/).filter(function(l){return l.trim()!=='';});
+  if(!lines.length) return {header:[],rows:[]};
+  var header = splitCSVLine(lines[0]);
+  var rows = lines.slice(1).map(function(line){
+    var cols = splitCSVLine(line); var o={};
+    header.forEach(function(h,i){ o[h]=cols[i]||''; });
+    return o;
+  });
+  return {header:header, rows:rows};
+}
+function splitCSVLine(line){
+  var out=[], cur='', q=false;
+  for(var i=0;i<line.length;i++){
+    var c=line[i];
+    if(c=='"'){
+      if(q && line[i+1]=='"'){cur+='"'; i++;}
+      else q=!q;
+    }else if(c==',' && !q){
+      out.push(cur); cur='';
+    }else{
+      cur+=c;
+    }
+  }
+  out.push(cur);
+  return out.map(function(s){ return s.trim(); });
+}
+
+// ---------- State ----------
+var builtinRows = [];
+var customRows = null;
+var quiz = [];
+var idx = 0;
+var deadline = null; var timerId = null;
+var currentQuizName = ''; var currentName = '';
+var currentMode = 'text'; // 'text','mc','text_de','text_bot','mc_de','mc_bot'
+
+// ---------- Elements ----------
+var quizType = $('#quizType');
+var modeSel = $('#mode');
+var fileInput = $('#fileInput');
+var useBuiltin = $('#useBuiltin');
+var startBtn = $('#startBtn');
+var loadedInfo = $('#loadedInfo');
+var errorBox = $('#errorBox');
+var userHint = $('#userHint');
+
+var setup = $('#setup');
+var quizCard = $('#quizCard');
+var resultCard = $('#resultCard');
+var timeLeftEl = $('#timeLeft');
+var hdrQuiz = $('#hdrQuiz');
+var hdrName = $('#hdrName');
+var hdrMode = $('#hdrMode');
+
+var qIdx = $('#qIdx');
+var qTotal = $('#qTotal');
+var currNr = $('#currNr');
+
+var textBox = $('#textBox');
+var textDeBox = $('#textDeBox');
+var textBotBox = $('#textBotBox');
+var mcBox = $('#mcBox');
+var mcOptions = $('#mcOptions');
+
+var inGattung = $('#inGattung');
+var inArt = $('#inArt');
+var inSorte = $('#inSorte');
+var inDeutsch = $('#inDeutsch');
+var inDeutschOnly = $('#inDeutschOnly');
+var inBotOnly = $('#inBotOnly');
+
+var checkBtn = $('#checkBtn');
+var endBtn = $('#endBtn');
+
+var resQuiz = $('#resQuiz');
+var resName = $('#resName');
+var resMode = $('#resMode');
+var sumPoints = $('#sumPoints');
+var maxPoints = $('#maxPoints');
+var resultTableBody = $('#resultTable tbody');
+var ansHead = $('#ansHead');
+
+var dlg = $('#dialog');
+var dlgTitle = $('#dlgTitle');
+var dlgBody = $('#dlgBody');
+var dlgOk = $('#dlgOk');
+
+// ---------- CSV handling ----------
+fileInput.addEventListener('change', function(e){
+  var f = e.target.files && e.target.files[0]; if(!f) return;
+  var reader = new FileReader();
+  reader.onload = function(){
+    var parsed = csvToRows(String(reader.result||''));
+    customRows = parsed; setLoadedInfo(parsed.length, true);
+  };
+  reader.onerror = function(){ setError('Datei konnte nicht gelesen werden.'); };
+  reader.readAsText(f,'utf-8');
+});
+
+useBuiltin.addEventListener('click', function(){
+  customRows = null; setLoadedInfo(getBuiltinRows().length, false);
+});
+
+function csvToRows(text){
+  var pr = parseCSV(text), header=pr.header, rows=pr.rows;
+  var colNr = header.find(function(h){return /^(nr)$/i.test(h);}) || 'Nr';
+  var colGattung = header.find(function(h){return /^gattung$/i.test(h);}) || 'Gattung';
+  var colArt = header.find(function(h){return /^art$/i.test(h);}) || 'Art';
+  var colSorte = header.find(function(h){return /^sorte$/i.test(h);}) || 'Sorte';
+  var colDt = header.find(function(h){return /dt\.?\s*name/i.test(h);}) || 'Dt. Name';
+  var cleaned = rows.filter(function(r){ return String(r[colNr]||'').trim()!==''; }).map(function(r){
+    return {
+      Nr: Number(String(r[colNr]).replace(/[^0-9]/g,'')),
+      Gattung: r[colGattung]||'', Art: r[colArt]||'', Sorte: r[colSorte]||'', DtName: r[colDt]||''
+    };
+  }).filter(function(r){ return !Number.isNaN(r.Nr); });
+  var map = {}; cleaned.forEach(function(r){ map[r.Nr]=r; });
+  return Object.keys(map).map(function(k){return map[k];}).sort(function(a,b){return a.Nr-b.Nr;});
+}
+
+function setLoadedInfo(n, isCustom){ loadedInfo.textContent = n? (n+' Einträge geladen ('+(isCustom? 'eigene CSV' : 'eingebettet')+')') : ''; }
+function setError(msg){ errorBox.textContent = msg||''; }
+
+function getBuiltinRows(){
+  var zw = csvToRows(CSV_ZW);
+  var pr = csvToRows(CSV_PR);
+  var baum = csvToRows(CSV_BAUM);
+  var type = quizType.value;
+  if(type==='zwischen') { currentQuizName = 'Zwischenprüfung (1–64)'; return zw; }
+  if(type==='baum') { currentQuizName = 'Baumquiz (300–322)'; return baum; }
+  currentQuizName = 'Prüfung (101–236) + 5 aus Zwischenprüfung';
+  var fiveZW = pickUniqueRandom(zw, 5);
+  return pr.concat(fiveZW).sort(function(a,b){return a.Nr-b.Nr;});
+}
+
+startBtn.addEventListener('click', startQuiz);
+
+function prepareInput(el){
+  el.autocomplete='off';
+  el.autocorrect='off';
+  el.autocapitalize='none';
+  el.spellcheck=false;
+  el.setAttribute('inputmode','latin');
+  el.setAttribute('name','q_'+Math.random().toString(36).slice(2));
+  el.classList.add('masked');
+  el.classList.remove('input-ok','input-bad');
+}
+
+function labelForOption(o, mode){
+  if(mode==='mc_de') return o.DtName;
+  if(mode==='mc_bot') return o.Gattung + ' ' + o.Art + (o.Sorte? ' "'+o.Sorte+'"' : '');
+  return o.Gattung + ' ' + o.Art + (o.Sorte? ' "'+o.Sorte+'"' : '') + ' — ' + o.DtName;
+}
+
+function startQuiz(){
+  try{
+    setError('');
+    if(!currentName){
+      setError('Kein Teilnehmer gesetzt. Übergib ?user=Name in der URL.');
+      return;
+    }
+    currentMode = modeSel.value || 'text';
+    var rows = customRows && customRows.length ? customRows : getBuiltinRows();
+    if(!rows.length){ setError('Keine Einträge vorhanden.'); return; }
+    builtinRows = rows;
+
+    if(quizType.value==='pruefung'){
+      var zwPool = csvToRows(CSV_ZW);
+      var prPool = csvToRows(CSV_PR);
+      var fiveZW = pickUniqueRandom(zwPool, 5);
+      var restNeeded = 20 - fiveZW.length;
+      var rest = pickUniqueRandom(prPool, restNeeded);
+      quiz = fiveZW.concat(rest).map(function(p){ return { nr: p.Nr, solution: p }; });
+      quiz = pickUniqueRandom(quiz, quiz.length);
+    } else {
+      var picked = pickUniqueRandom(builtinRows, 20);
+      quiz = picked.map(function(p){ return { nr: p.Nr, solution: p }; });
+    }
+
+    if(currentMode==='mc' || currentMode==='mc_de' || currentMode==='mc_bot'){
+      quiz.forEach(function(q){
+        var pool = builtinRows.filter(function(r){ return r.Nr !== q.solution.Nr; });
+        var distractors = pickUniqueRandom(pool, 3);
+        var opts = distractors.concat([q.solution]);
+        opts = pickUniqueRandom(opts, opts.length);
+        q.mcOptions = opts.map(function(o){
+          return {
+            key: labelForOption(o, currentMode),
+            nr: o.Nr,
+            isCorrect: o.Nr === q.solution.Nr
+          };
+        });
+      });
+    }
+
+    idx = 0;
+    setup.classList.add('hidden'); resultCard.classList.add('hidden'); quizCard.classList.remove('hidden');
+    qTotal.textContent = String(quiz.length);
+    maxPoints.textContent = (quiz.length*1.5).toFixed(2);
+    hdrQuiz.textContent = currentQuizName; hdrName.textContent = currentName;
+    var modeLabel = {
+      text:'Eingabe (alle Felder)', mc:'Multiple Choice (alle Felder)',
+      text_de:'Nur deutscher Name (Eingabe)', text_bot:'Nur botanischer Name (Eingabe)',
+      mc_de:'Multiple Choice (nur Deutsch)', mc_bot:'Multiple Choice (nur Botanisch)'
+    }[currentMode] || currentMode;
+    hdrMode.textContent = modeLabel;
+
+    deadline = Date.now() + 30*60*1000; if(timerId) clearInterval(timerId);
+    timerId=setInterval(updateTimer, 500); document.getElementById('timer').hidden=false; updateTimer();
+
+    renderQuestion();
+  }catch(err){
+    setError('Fehler beim Starten des Quiz: '+ (err && err.message? err.message : String(err)));
+    console.error(err);
+  }
+}
+
+function updateTimer(){
+  var left=Math.max(0, Math.floor((deadline-Date.now())/1000));
+  var m=(''+Math.floor(left/60)).padStart(2,'0');
+  var s=(''+(left%60)).padStart(2,'0');
+  timeLeftEl.textContent=m+':'+s;
+  if(left<=0){ clearInterval(timerId); finishQuiz(); }
+}
+
+function clearValidation(){
+  [inGattung,inArt,inSorte,inDeutsch,inDeutschOnly,inBotOnly].forEach(function(el){
+    if(el){ el.classList.remove('input-ok','input-bad'); }
+  });
+  mcOptions.querySelectorAll('.opt').forEach(function(o){ o.classList.remove('ok','bad'); });
+  dlgTitle.classList.remove('ok','bad');
+}
+
+function renderQuestion(){
+  var q=quiz[idx];
+  qIdx.textContent=String(idx+1);
+  currNr.textContent=String(q.nr);
+  clearValidation();
+
+  // hide all, show selected mode
+  textBox.classList.add('hidden');
+  textDeBox.classList.add('hidden');
+  textBotBox.classList.add('hidden');
+  mcBox.classList.add('hidden');
+
+  if(currentMode==='text'){
+    textBox.classList.remove('hidden');
+    inGattung.value=''; inArt.value=''; inSorte.value=''; inDeutsch.value='';
+    [inGattung,inArt,inSorte,inDeutsch].forEach(prepareInput);
+    inGattung.focus();
+  } else if(currentMode==='text_de'){
+    textDeBox.classList.remove('hidden');
+    inDeutschOnly.value=''; prepareInput(inDeutschOnly); inDeutschOnly.focus();
+  } else if(currentMode==='text_bot'){
+    textBotBox.classList.remove('hidden');
+    inBotOnly.value=''; prepareInput(inBotOnly); inBotOnly.focus();
+  } else {
+    // MC variants
+    mcBox.classList.remove('hidden');
+    mcOptions.innerHTML='';
+    q.mcOptions.forEach(function(opt, i){
+      var id='opt_'+idx+'_'+i;
+      var div=document.createElement('label');
+      div.className='opt';
+      var r=document.createElement('input'); r.type='radio'; r.name='mc'; r.value=String(i); r.id=id;
+      var span=document.createElement('span'); span.textContent=opt.key;
+      div.appendChild(r); div.appendChild(span);
+      mcOptions.appendChild(div);
+    });
+  }
+}
+
+function scoreAnswerText(sol, ans){
+  var correct={
+    gattung: equalLoose(ans.gattung, sol.Gattung),
+    art: equalLoose(ans.art, sol.Art),
+    sorte: sol.Sorte ? equalLoose(ans.sorte, sol.Sorte) : ans.sorte.trim()==='',
+    deutsch: equalLoose(ans.deutsch, sol.DtName)
+  };
+  var points=(correct.gattung?0.5:0)+(correct.art?0.25:0)+(correct.sorte?0.25:0)+(correct.deutsch?0.5:0);
+  return {correct:correct, points:points};
+}
+function scoreAnswerDeutsch(sol, de){
+  var ok = equalLoose(de, sol.DtName);
+  return {ok: ok, points: ok? 1.5 : 0};
+}
+function scoreAnswerBot(sol, botInput){
+  var goal = sol.Gattung + ' ' + sol.Art + (sol.Sorte? ' "'+sol.Sorte+'"' : '');
+  var ok = equalLoose(botInput, goal);
+  return {ok: ok, points: ok? 1.5 : 0};
+}
+function scoreAnswerMC(q, selectedIdx){
+  var sel = q.mcOptions[selectedIdx];
+  var correct = !!(sel && sel.isCorrect);
+  var points = correct ? 1.5 : 0;
+  return { selectedIdx: selectedIdx, selected: sel? sel.key : '', correctIdx: q.mcOptions.findIndex(function(o){return o.isCorrect;}), correctMC: correct, points: points };
+}
+
+checkBtn.addEventListener('click', function(){
+  var q=quiz[idx];
+  clearValidation();
+
+  var solutionStr = q.solution.Gattung+' '+q.solution.Art+(q.solution.Sorte? ' "'+q.solution.Sorte+'"' : '')+' — '+q.solution.DtName;
+
+  var isOk=false;
+  if(currentMode==='text'){
+    var ans={ gattung: inGattung.value, art: inArt.value, sorte: inSorte.value, deutsch: inDeutsch.value };
+    var scored=scoreAnswerText(q.solution, ans);
+    q.answer={ mode:'text', gattung: ans.gattung, art: ans.art, sorte: ans.sorte, deutsch: ans.deutsch, correct: scored.correct, points: scored.points };
+    inGattung.classList.add(scored.correct.gattung?'input-ok':'input-bad');
+    inArt.classList.add(scored.correct.art?'input-ok':'input-bad');
+    inSorte.classList.add(scored.correct.sorte?'input-ok':'input-bad');
+    inDeutsch.classList.add(scored.correct.deutsch?'input-ok':'input-bad');
+    isOk = (scored.correct.gattung && scored.correct.art && scored.correct.sorte && scored.correct.deutsch);
+  } else if(currentMode==='text_de'){
+    var de=inDeutschOnly.value;
+    var sD=scoreAnswerDeutsch(q.solution, de);
+    q.answer={ mode:'text_de', de: de, ok: sD.ok, points: sD.points };
+    inDeutschOnly.classList.add(sD.ok?'input-ok':'input-bad');
+    isOk = sD.ok;
+  } else if(currentMode==='text_bot'){
+    var bot=inBotOnly.value;
+    var sB=scoreAnswerBot(q.solution, bot);
+    q.answer={ mode:'text_bot', bot: bot, ok: sB.ok, points: sB.points };
+    inBotOnly.classList.add(sB.ok?'input-ok':'input-bad');
+    isOk = sB.ok;
+  } else {
+    var selected = mcOptions.querySelector('input[name="mc"]:checked');
+    var idxSel = selected ? Number(selected.value) : -1;
+    var scored = scoreAnswerMC(q, idxSel);
+    q.answer = { mode: currentMode, selected: scored.selected, correctMC: scored.correctMC, points: scored.points };
+    var optEls = mcOptions.querySelectorAll('.opt');
+    if(scored.correctIdx>=0 && optEls[scored.correctIdx]) optEls[scored.correctIdx].classList.add('ok');
+    if(idxSel>=0 && optEls[idxSel] && idxSel!==scored.correctIdx) optEls[idxSel].classList.add('bad');
+    isOk = scored.correctMC;
+  }
+
+  dlgTitle.textContent = isOk ? 'Richtig!' : 'Falsch';
+  dlgTitle.classList.toggle('ok', isOk);
+  dlgTitle.classList.toggle('bad', !isOk);
+  dlgBody.innerHTML = 'Lösung: <b>'+solutionStr+'</b>';
+  try{ dlg.showModal(); } catch(e){ alert(dlgTitle.textContent + '\\n' + dlgBody.textContent); }
+});
+
+dlgOk.addEventListener('click', function(){
+  try{ dlg.close(); }catch(e){}
+  if(idx+1<quiz.length){ idx++; renderQuestion(); } else { finishQuiz(); }
+});
+
+endBtn.addEventListener('click', finishQuiz);
+
+function finishQuiz(){
+  clearInterval(timerId); document.getElementById('timer').hidden=true;
+  quizCard.classList.add('hidden'); resultCard.classList.remove('hidden'); renderResults();
+}
+
+function makePill(label, ok){
+  var span=document.createElement('span');
+  span.className='pill '+(ok?'ok':'bad');
+  span.textContent = (label==null? '(leer)' : label);
+  return span;
+}
+
+function renderResults(){
+  var total=0; resultTableBody.innerHTML='';
+
+  if(currentMode==='mc' || currentMode==='mc_de' || currentMode==='mc_bot'){
+    ansHead.textContent = 'Auswahl';
+  } else if(currentMode==='text_de'){
+    ansHead.textContent = 'Antwort (Dt.)';
+  } else if(currentMode==='text_bot'){
+    ansHead.textContent = 'Antwort (Botanisch)';
+  } else {
+    ansHead.textContent = 'Antwort (Gattung / Art / Sorte / Dt.)';
+  }
+
+  quiz.forEach(function(q){
+    total += (q.answer && q.answer.points) || 0;
+    var tr=document.createElement('tr');
+    function td(t){ var el=document.createElement('td'); el.textContent=t; return el; }
+    tr.appendChild(td(String(q.nr)));
+    tr.appendChild(td(q.solution.Gattung));
+    tr.appendChild(td(q.solution.Art));
+    tr.appendChild(td(q.solution.Sorte));
+    tr.appendChild(td(q.solution.DtName));
+
+    var tdAns=document.createElement('td');
+    if(q.answer){
+      if(q.answer.mode==='mc' || q.answer.mode==='mc_de' || q.answer.mode==='mc_bot'){
+        tdAns.appendChild(makePill(q.answer.selected || '(nichts gewählt)', !!q.answer.correctMC));
+      } else if(q.answer.mode==='text_de'){
+        tdAns.appendChild(makePill(q.answer.de || '(leer)', !!q.answer.ok));
+      } else if(q.answer.mode==='text_bot'){
+        tdAns.appendChild(makePill(q.answer.bot || '(leer)', !!q.answer.ok));
+      } else {
+        tdAns.appendChild(makePill(q.answer.gattung || '(leer)', q.answer.correct && q.answer.correct.gattung));
+        tdAns.appendChild(document.createTextNode(' '));
+        tdAns.appendChild(makePill(q.answer.art || '(leer)', q.answer.correct && q.answer.correct.art));
+        tdAns.appendChild(document.createTextNode(' '));
+        tdAns.appendChild(makePill(q.answer.sorte || '(leer)', q.answer.correct && q.answer.correct.sorte));
+        tdAns.appendChild(document.createTextNode(' '));
+        tdAns.appendChild(makePill(q.answer.deutsch || '(leer)', q.answer.correct && q.answer.correct.deutsch));
+      }
+    }
+    tr.appendChild(tdAns);
+
+    var tdPts=document.createElement('td'); tdPts.textContent=((q.answer && q.answer.points) || 0).toFixed(2);
+    tr.appendChild(tdPts);
+    resultTableBody.appendChild(tr);
+  });
+  sumPoints.textContent=total.toFixed(2);
+  var modeLabel = {
+    text:'Eingabe (alle Felder)', mc:'Multiple Choice (alle Felder)',
+    text_de:'Nur deutscher Name (Eingabe)', text_bot:'Nur botanischer Name (Eingabe)',
+    mc_de:'Multiple Choice (nur Deutsch)', mc_bot:'Multiple Choice (nur Botanisch)'
+  }[currentMode] || currentMode;
+  resQuiz.textContent=currentQuizName; resName.textContent=currentName; resMode.textContent = modeLabel;
+}
+
+// CSV Export
+function csvEscape(v){
+  var s = (v==null? '' : String(v));
+  if (/[",\n]/.test(s)) return '"' + s.replace(/"/g,'""') + '"';
+  return s;
+}
+function buildResultsCsv(){
+  var rows = [];
+  var modeLabel = (currentMode==='mc'?'MC': currentMode==='text_de'?'Text-DE': currentMode==='text_bot'?'Text-BOT': currentMode==='mc_de'?'MC-DE': currentMode==='mc_bot'?'MC-BOT':'Text');
+  if(currentMode==='mc' || currentMode==='mc_de' || currentMode==='mc_bot'){
+    rows.push(['Teilnehmer','Quiz','Modus','Nr','Gattung','Art','Sorte','Dt. Name','Auswahl','Korrekt','Punkte'].join(','));
+  } else if(currentMode==='text_de'){
+    rows.push(['Teilnehmer','Quiz','Modus','Nr','Gattung','Art','Sorte','Dt. Name','Antwort Dt.','Korrekt','Punkte'].join(','));
+  } else if(currentMode==='text_bot'){
+    rows.push(['Teilnehmer','Quiz','Modus','Nr','Gattung','Art','Sorte','Dt. Name','Antwort Botanisch','Korrekt','Punkte'].join(','));
+  } else {
+    rows.push(['Teilnehmer','Quiz','Modus','Nr','Gattung','Art','Sorte','Dt. Name','Antwort Gattung','Antwort Art','Antwort Sorte','Antwort Dt. Name','Korr Gattung','Korr Art','Korr Sorte','Korr Dt.','Punkte'].join(','));
+  }
+
+  quiz.forEach(function(q){
+    var base = [currentName, currentQuizName, modeLabel, q.nr, q.solution.Gattung, q.solution.Art, q.solution.Sorte, q.solution.DtName].map(csvEscape);
+    if(currentMode==='mc' || currentMode==='mc_de' || currentMode==='mc_bot'){
+      var a=q.answer || {selected:'', correctMC:false, points:0};
+      rows.push(base.concat([csvEscape(a.selected||''), a.correctMC?'1':'0', (a.points||0).toFixed(2)]).join(','));
+    } else if(currentMode==='text_de'){
+      var a=q.answer || {de:'', ok:false, points:0};
+      rows.push(base.concat([csvEscape(a.de||''), a.ok?'1':'0', (a.points||0).toFixed(2)]).join(','));
+    } else if(currentMode==='text_bot'){
+      var a=q.answer || {bot:'', ok:false, points:0};
+      rows.push(base.concat([csvEscape(a.bot||''), a.ok?'1':'0', (a.points||0).toFixed(2)]).join(','));
+    } else {
+      var a=q.answer || { gattung:'', art:'', sorte:'', deutsch:'', correct:{} };
+      rows.push(base.concat([
+        csvEscape(a.gattung||''), csvEscape(a.art||''), csvEscape(a.sorte||''), csvEscape(a.deutsch||''),
+        a.correct && a.correct.gattung ? '1' : '0',
+        a.correct && a.correct.art ? '1' : '0',
+        a.correct && a.correct.sorte ? '1' : '0',
+        a.correct && a.correct.deutsch ? '1' : '0',
+        (a.points||0).toFixed(2)
+      ]).join(','));
+    }
+  });
+
+  var total = quiz.reduce(function(s,q){ return s + ((q.answer && q.answer.points) || 0); }, 0).toFixed(2);
+  rows.push([csvEscape(currentName), csvEscape(currentQuizName), modeLabel, 'Summe'].join(',') + ',,,,,,,,,,,,' + total);
+  return '\uFEFF' + rows.join('\n');
+}
+function downloadCsv(filename, text){
+  var blob = new Blob([text], { type: 'text/csv;charset=utf-8;' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 0);
+}
+document.getElementById('downloadCsv').addEventListener('click', function(){
+  var ts = new Date();
+  var fn = 'pflanzenquiz_ergebnis_'+ts.getFullYear()+'-'+String(ts.getMonth()+1).padStart(2,'0')+'-'+String(ts.getDate()).padStart(2,'0')+'_'+String(ts.getHours()).padStart(2,'0')+'-'+String(ts.getMinutes()).padStart(2,'0')+'.csv';
+  var csv = buildResultsCsv();
+  downloadCsv(fn, csv);
+});
+
+// Keyboard: Enter = prüfen (Text-Modi)
+[inGattung,inArt,inSorte,inDeutsch,inDeutschOnly,inBotOnly].forEach(function(inp){
+  inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); checkBtn.click(); }});
+});
+
+// Eye toggles (toggle CSS masking)
+var fieldMap = {
+  gattung: document.getElementById('inGattung'),
+  art: document.getElementById('inArt'),
+  sorte: document.getElementById('inSorte'),
+  deutsch: document.getElementById('inDeutsch'),
+  deutschOnly: document.getElementById('inDeutschOnly'),
+  botOnly: document.getElementById('inBotOnly')
+};
+document.querySelectorAll('.eye').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var key = btn.dataset.eye;
+    var el = fieldMap[key];
+    if(!el) return;
+    if(el.classList.contains('masked')) el.classList.remove('masked');
+    else el.classList.add('masked');
+    el.focus();
+  });
+});
+
+// --- Deep link via URL params: user, quiz, mode, autostart ---
+(function deepLink(){
+  try{
+    var p = new URLSearchParams(location.search);
+    var user = p.get('user'); // z.B. "Julia"
+    var quiz = p.get('quiz'); // zwischen|pruefung|baum
+    var mode = p.get('mode'); // text|mc|text_de|text_bot|mc_de|mc_bot
+    var autostart = p.get('autostart'); // "1" startet direkt
+
+    if(user){
+      currentName = user;
+      document.getElementById('hdrName').textContent = currentName;
+    } else {
+      var hint = document.getElementById('userHint');
+      hint.innerHTML = '⚠️ Kein Teilnehmer gesetzt. Bitte starte die Seite mit <code>?user=Name</code> (z. B. <code>?user=Julia</code>).';
+      hint.classList.remove('hidden');
+    }
+    if(quiz && ['zwischen','pruefung','baum'].indexOf(quiz)>=0){
+      quizType.value = quiz;
+    }
+    if(mode && ['text','mc','text_de','text_bot','mc_de','mc_bot'].indexOf(mode)>=0){
+      modeSel.value = mode;
+    }
+    if(autostart==='1' && user){
+      setTimeout(function(){ document.getElementById('startBtn').click(); }, 50);
+    }
+  }catch(e){ console.warn('URL Params error', e); }
+})();
+
+// Initial state
+(function init(){
+  try {
+    Object.values(fieldMap).forEach(function(el){ if(el) { el.autocomplete='off'; el.autocorrect='off'; el.autocapitalize='none'; el.spellcheck=false; el.setAttribute('inputmode','latin'); el.setAttribute('name','q_'+Math.random().toString(36).slice(2)); el.classList.add('masked'); }});
+    var type = quizType.value;
+    var n = (type==='zwischen'? CSV_ZW : type==='baum'? CSV_BAUM : CSV_PR).split('\n').length - 1;
+    document.getElementById('loadedInfo').textContent = n+' Einträge geladen (eingebettet)';
+  } catch(e) {
+    console.error(e);
+    setError('Initialisierungsfehler: ' + (e && e.message? e.message : String(e)));
+  }
+})();
+</script>
+</body>
+</html>
